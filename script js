@@ -1,0 +1,136 @@
+
+// ==================================
+// SUPABASE CONFIGURATION
+// ==================================
+
+const SUPABASE_URL = "MASUKKAN_PROJECT_URL";
+const SUPABASE_ANON_KEY = "MASUKKAN_ANON_KEY";
+
+let db = null;
+
+if (
+  window.supabase &&
+  !SUPABASE_URL.includes("MASUKKAN") &&
+  !SUPABASE_ANON_KEY.includes("MASUKKAN")
+) {
+  db = window.supabase.createClient(
+    SUPABASE_URL,
+    SUPABASE_ANON_KEY
+  );
+}
+
+// ==================================
+// MOBILE MENU
+// ==================================
+
+const menuBtn = document.getElementById("menuBtn");
+const navMenu = document.getElementById("navMenu");
+
+menuBtn.addEventListener("click", () => {
+  navMenu.classList.toggle("active");
+});
+
+document.querySelectorAll("#navMenu a").forEach(link => {
+  link.addEventListener("click", () => {
+    navMenu.classList.remove("active");
+  });
+});
+
+// ==================================
+// LOAD NEWS
+// ==================================
+
+async function loadNews() {
+  const container = document.getElementById("newsContainer");
+
+  if (!db) {
+    container.innerHTML = `
+      <div class="news-card">
+        <h3>Informasi Jurusan TKJ</h3>
+        <p>Website profil Jurusan TKJ SMK Banjar Asri.</p>
+      </div>
+    `;
+    return;
+  }
+
+  const { data, error } = await db
+    .from("berita")
+    .select("id, judul, isi, created_at")
+    .order("created_at", { ascending: false })
+    .limit(6);
+
+  if (error) {
+    container.textContent = "Informasi belum dapat dimuat.";
+    console.error(error);
+    return;
+  }
+
+  if (!data || data.length === 0) {
+    container.textContent = "Belum ada informasi terbaru.";
+    return;
+  }
+
+  container.innerHTML = data.map(() => `
+    <article class="news-card">
+      <small></small>
+      <h3></h3>
+      <p></p>
+    </article>
+  `).join("");
+
+  const cards = container.querySelectorAll(".news-card");
+
+  data.forEach((item, index) => {
+    cards[index].querySelector("small").textContent =
+      new Date(item.created_at).toLocaleDateString("id-ID");
+
+    cards[index].querySelector("h3").textContent = item.judul;
+    cards[index].querySelector("p").textContent = item.isi;
+  });
+}
+
+// ==================================
+// CONTACT FORM
+// ==================================
+
+const contactForm = document.getElementById("contactForm");
+const formMessage = document.getElementById("formMessage");
+
+contactForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+
+  const nama = document.getElementById("nama").value.trim();
+  const email = document.getElementById("email").value.trim();
+  const pesan = document.getElementById("pesan").value.trim();
+
+  if (!db) {
+    formMessage.textContent = "Database belum terhubung.";
+    return;
+  }
+
+  const button = contactForm.querySelector("button");
+  button.disabled = true;
+  button.textContent = "Mengirim...";
+
+  const { error } = await db
+    .from("pesan")
+    .insert([{ nama, email, pesan }]);
+
+  button.disabled = false;
+  button.textContent = "Kirim Pesan ↗";
+
+  if (error) {
+    formMessage.textContent = "Pesan gagal dikirim.";
+    console.error(error);
+    return;
+  }
+
+  formMessage.textContent = "Pesan berhasil dikirim!";
+  contactForm.reset();
+});
+
+// ==================================
+// INITIALIZE
+// ==================================
+
+loadNews();
